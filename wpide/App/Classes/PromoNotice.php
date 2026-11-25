@@ -3,6 +3,7 @@ namespace WPIDE\App\Classes;
 
 use Exception;
 use const WPIDE\Constants\AUTHOR_URL;
+use const WPIDE\Constants\PLUGIN_URL;
 use const WPIDE\Constants\NAME;
 use const WPIDE\Constants\SLUG;
 use const WPIDE\Constants\VERSION;
@@ -290,7 +291,14 @@ class PromoNotice {
                 /* translators: 1: discount amount, 2: plugin name, 3: coupon code */
                 echo wp_kses(sprintf(esc_html__('Get %1$s OFF on a %2$s license using this coupon: %3$s', "wpide"), '<strong>' . esc_html($promo->discount) . '</strong>', '<strong>' . esc_html(NAME) . '</strong>', '<strong>' . esc_html($promo->coupon) . '</strong>'), ['strong' => []]); ?></p>
             <ul class="wpide-notice-action" data-action="<?php echo esc_attr($action);?>" data-nonce="<?php echo esc_attr(wp_create_nonce( App::instance()->prefix('promo_dismiss_nonce') )) ?>">
-                <li><span class="dashicons dashicons-thumbs-up"></span> <a href="<?php echo esc_url(Freemius::sdk()->get_upgrade_url());?>"><?php echo esc_html__( 'Upgrade', 'wpide' ) ?></a></li>
+                <?php
+                // The in-admin pricing page only exists where Freemius shows WPIDE's submenus (not on a
+                // multisite sub-site of a network-activated install, nor before opt-in); elsewhere the
+                // upgrade goes to the pricing page on wpide.com, where the coupon applies at checkout.
+                $upgrade_in_admin = Freemius::showUpgradeLink() && self::adminPageRegistered(SLUG . '-pricing');
+                $upgrade_url      = $upgrade_in_admin ? Freemius::sdk()->get_upgrade_url() : App::instance()->getExternalUrl('promo-notice', PLUGIN_URL . '/pricing/');
+                ?>
+                <li><span class="dashicons dashicons-thumbs-up"></span> <a href="<?php echo esc_url($upgrade_url);?>"<?php echo $upgrade_in_admin ? '' : ' target="_blank" rel="noopener"'; ?>><?php echo esc_html__( 'Upgrade', 'wpide' ) ?></a></li>
                 <li><span class="dashicons dashicons-products"></span> <a target="_blank" href="<?php echo esc_url(App::instance()->getExternalUrl('promo-notice', AUTHOR_URL.'/plugins'));?>"><?php echo esc_html__( 'More Products', 'wpide' ) ?></a></li>
                 <li><span class="dashicons dashicons-dismiss"></span> <a data-action="dismiss" data-params="<?php echo esc_attr($dataParams);?>" href="#"><?php echo esc_html__( 'Dismiss', 'wpide' ) ?></a></li>
             </ul>
@@ -305,4 +313,21 @@ class PromoNotice {
         wp_enqueue_style(SLUG.'-notice', ASSETS_URL.'global/css/notice.css', [], VERSION);
     }
 
+
+    /**
+     * Whether WordPress registered an admin page on this screen's menu (network or site), so a
+     * link to it opens instead of "Sorry, you are not allowed to access this page".
+     */
+    private static function adminPageRegistered(string $page): bool
+    {
+        global $_registered_pages;
+
+        foreach (array_keys((array) $_registered_pages) as $hook) {
+            if (substr($hook, -strlen('_page_' . $page)) === '_page_' . $page) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

@@ -3,7 +3,7 @@ Contributors: XplodedThemes
 Tags: file manager, code editor, code snippets, file editor, snippets
 Requires at least: 5.9
 Tested up to: 7.1
-Stable tag: 3.6.5
+Stable tag: 3.6.6
 Requires PHP: 7.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -119,6 +119,11 @@ Some hosts block direct access to PHP files. On Cloudways, users have resolved t
 11. Optimize your media library (available on eligible paid plans).
 
 == Changelog ==
+
+#### V.3.6.6 - 2026-11-24
+- **fix**: The sale notice's Upgrade link no longer opens a "not allowed" page on multisite sub-sites or network-activated installs; it opens the pricing page on wpide.com there instead.
+- **fix**: The snippet AI assistant keeps your last known AI credits when the WPIDE Cloud check fails, and shows the actual error when there is nothing to fall back on.
+- **fix**: AI credit refill dates no longer show one day early in time zones west of UTC.
 
 #### V.3.6.5 - 2026-11-08
 - **security**: WPIDE requests that change data now also refuse plain-text and form-encoded bodies, as an extra layer on top of request verification. Suggested by Patchstack.
