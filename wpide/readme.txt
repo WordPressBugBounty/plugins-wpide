@@ -3,7 +3,7 @@ Contributors: XplodedThemes
 Tags: file manager, code editor, code snippets, file editor, snippets
 Requires at least: 5.9
 Tested up to: 7.1
-Stable tag: 3.6.6
+Stable tag: 3.6.7
 Requires PHP: 7.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -119,6 +119,9 @@ Some hosts block direct access to PHP files. On Cloudways, users have resolved t
 11. Optimize your media library (available on eligible paid plans).
 
 == Changelog ==
+
+#### V.3.6.7 - 2026-12-08
+- **security**: Fixed a cross-site scripting issue on the Plans and Pricing screen: its pricing script no longer follows navigation messages from other sites. WPIDE admin screens also cut the link to any other site that opens them. Reported by nizar yart (D3dC0d) via Patchstack.
 
 #### V.3.6.6 - 2026-11-24
 - **fix**: The sale notice's Upgrade link no longer opens a "not allowed" page on multisite sub-sites or network-activated installs; it opens the pricing page on wpide.com there instead.

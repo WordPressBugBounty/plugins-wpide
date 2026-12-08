@@ -120,6 +120,7 @@ class Freemius {
             self::$fs->add_filter( 'hide_freemius_powered_by', '__return_true' );
             self::$fs->add_filter( 'hide_billing_and_payments_info', '__return_true' );
             self::$fs->add_action( 'plugins_loaded', [__CLASS__, 'override_freemius_strings'] );
+            add_action( 'admin_init', [__CLASS__, 'adminPageIsolation'] );
             add_action( 'admin_enqueue_scripts', [__CLASS__, 'admin_enqueue_scripts'] );
             add_action( 'admin_footer', [__CLASS__, 'introOfferScript'], 1 );
             // After Freemius adds Account and Pricing, so Support can sit between them as Freemius's own item did.
@@ -312,6 +313,22 @@ class Freemius {
 
     public static function checkoutGtmScript( $html ) : string {
         return "\n        <script>window.dataLayer = window.dataLayer || [];</script>\n        <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':\n        new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],\n        j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=\n        'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);\n        })(window,document,'script','dataLayer', '" . GTM_ID . "');</script>\n        " . $html;
+    }
+
+    /**
+     * WPIDE's admin screens (pricing, account, editor) cut the link to a cross-origin window that opened them,
+     * so another site can't keep a handle on them and post messages in. Popups they open themselves
+     * (checkout, PayPal) keep working.
+     */
+    public static function adminPageIsolation() : void {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only screen check.
+        $page = ( isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '' );
+        if ( $page !== SLUG && strpos( $page, SLUG . '-' ) !== 0 ) {
+            return;
+        }
+        if ( !headers_sent() ) {
+            header( 'Cross-Origin-Opener-Policy: same-origin-allow-popups' );
+        }
     }
 
     public static function pricingJsPath() : string {
