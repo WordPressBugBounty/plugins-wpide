@@ -2,8 +2,8 @@
 Contributors: XplodedThemes
 Tags: file manager, code editor, code snippets, file editor, snippets
 Requires at least: 5.9
-Tested up to: 7.1
-Stable tag: 3.6.7
+Tested up to: 7.2
+Stable tag: 3.6.10
 Requires PHP: 7.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -119,6 +119,22 @@ Some hosts block direct access to PHP files. On Cloudways, users have resolved t
 11. Optimize your media library (available on eligible paid plans).
 
 == Changelog ==
+
+#### V.3.6.10 - 2026-12-24
+- **fix**: Searching a folder now goes through every folder below it. On sites with many folders the search could stop early and miss files. It is also faster, and a stopped search resumes where it was.
+- **fix**: Search results no longer disappear when you move the cursor in the search box, and closing a search really ends it.
+- **fix**: Folders with tens of thousands of files need much less server memory to open, and folders that contain large folders open faster.
+- **fix**: A folder that the server can't read no longer prevents the folder it is in from opening.
+- **fix**: Moving to another folder while a slow one is still opening always shows the folder you opened last.
+- **fix**: Uploading many files at once is faster and keeps the page responsive.
+- **fix**: Opening an image in a folder with tens of thousands of images no longer freezes the page.
+
+#### V.3.6.8 - 2026-12-24
+- **fix**: Folders with thousands of files no longer freeze or crash the browser tab. They open right away in the grid, group and list views, and scrolling, sorting, searching and Select all cover the whole folder.
+- **fix**: Large folders also open quickly in the file editor's sidebar and in the folder picker for copying and moving.
+- **fix**: Renaming, creating or deleting a file reloads its folder in the editor's sidebar once, instead of once per file in it.
+- **fix**: Opening another folder starts at its first file instead of keeping the previous scroll position.
+- **update**: Tested with WordPress 7.2.
 
 #### V.3.6.7 - 2026-12-08
 - **security**: Fixed a cross-site scripting issue on the Plans and Pricing screen: its pricing script no longer follows navigation messages from other sites. WPIDE admin screens also cut the link to any other site that opens them. Reported by nizar yart (D3dC0d) via Patchstack.

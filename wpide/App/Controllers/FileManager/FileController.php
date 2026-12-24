@@ -86,7 +86,7 @@ class FileController
 
         $this->transient->set(self::SESSION_CWD, $path);
 
-        return $response->json($this->storage->getDirectoryCollection($path));
+        return $this->respondWithDirectory($response, $this->storage, $path);
     }
 
     /**
@@ -107,9 +107,16 @@ class FileController
             $storage = $this->storage;
         }
 
-        $content = $storage->getDirectoryCollection($path, false, $filter);
+        return $this->respondWithDirectory($response, $storage, $path, $filter);
+    }
 
-        return $response->json($content);
+    /**
+     * @return Response
+     * @throws Exception
+     */
+    protected function respondWithDirectory(Response $response, Filesystem $storage, string $path, $filter = null)
+    {
+        return $response->json('{"data":' . $storage->getDirectoryJson($path, $filter) . '}', 200, true);
     }
 
     /**

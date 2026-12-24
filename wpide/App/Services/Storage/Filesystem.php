@@ -2,8 +2,13 @@
 
 namespace WPIDE\App\Services\Storage;
 
+use DirectoryIterator;
 use Exception;
+use Generator;
 use League\Flysystem\FileNotFoundException;
+use League\Flysystem\Util;
+use League\MimeTypeDetection\ExtensionMimeTypeDetector;
+use SplFileInfo;
 use WPIDE\App\Services\Service;
 use League\Flysystem\Filesystem as Flysystem;
 
@@ -19,6 +24,11 @@ class Filesystem implements Service
      * @var Flysystem
      */
     protected $storage;
+
+    /**
+     * @var array First part of the MIME type, by file extension
+     */
+    protected $mime_types = [];
 
     public function init(array $config = [])
     {
@@ -298,6 +308,14 @@ class Filesystem implements Service
     {
         $collection = new DirectoryCollection($path);
 
+        if (! $recursive) {
+            foreach ($this->getEntries($path, $filter) as $entry) {
+                $collection->add($entry);
+            }
+
+            return $collection;
+        }
+
         foreach ($this->listContents($this->applyPathPrefix($path), $recursive, $filter) as $entry) {
 
             // By default, only 'path' and 'type' is present
@@ -314,11 +332,142 @@ class Filesystem implements Service
             $collection->addFile($entry['type'], $dir_info, $user_path, $path, $mime, $name, $size, $timestamp);
         }
 
-        if (empty($filter) && ! $recursive && $this->addSeparators($path) !== $this->separator) {
-            $collection->addFile('back', [], $this->getParent($path), $path, '', '..', 0, 0);
+        return $collection;
+    }
+
+    /**
+     * The JSON of getDirectoryCollection($path, false, $filter), made entry by entry: a folder can hold tens of
+     * thousands of files, and all of them as arrays need more memory than many servers allow.
+     *
+     * @throws Exception
+     */
+    public function getDirectoryJson(string $path, $filter = null): string
+    {
+        $names = [];
+        $entries = [];
+
+        foreach ($this->getEntries($path, $filter) as $entry) {
+            $json = json_encode($entry);
+
+            if ($json === false) {
+                // A name that is not valid UTF-8 must not hide the rest of the folder.
+                continue;
+            }
+
+            $names[$entry['type']][] = $entry['name'];
+            $entries[$entry['type']][] = $json;
         }
 
-        return $collection;
+        // Same order as DirectoryCollection: by type, then by name.
+        ksort($names);
+        $files = '';
+
+        foreach (array_keys($names) as $type) {
+            asort($names[$type]);
+
+            foreach (array_keys($names[$type]) as $i) {
+                $files .= ($files === '' ? '' : ',') . $entries[$type][$i];
+                unset($entries[$type][$i]);
+            }
+        }
+
+        return '{"location":' . json_encode($path) . ',"files":[' . $files . ']}';
+    }
+
+    /**
+     * What a folder contains, as shown by the file manager.
+     */
+    protected function getEntries(string $path, $filter = null): Generator
+    {
+        $prefixed = $this->applyPathPrefix($path);
+        $directory = $this->addSeparators(Util::normalizePath($prefixed));
+
+        foreach ($this->scan($prefixed) as $name => $file) {
+            $is_dir = $file->isDir();
+            $extension = pathinfo($name, PATHINFO_EXTENSION);
+
+            if (! $is_dir && $this->isFilteredOut($extension, $filter)) {
+                continue;
+            }
+
+            try {
+                $size = $is_dir ? 0 : $file->getSize();
+                $timestamp = $file->getMTime();
+            } catch (\RuntimeException $error) {
+                // Deleted since the folder was opened.
+                continue;
+            }
+
+            yield DirectoryCollection::createEntry(
+                $is_dir ? 'dir' : 'file',
+                $is_dir ? $this->dirInfo($directory . $name, $filter) : [],
+                $this->stripPathPrefix($directory . $name),
+                $path,
+                $this->getMimeTypeOfExtension($extension),
+                $name,
+                $size,
+                $timestamp
+            );
+        }
+
+        if (empty($filter) && $this->addSeparators($path) !== $this->separator) {
+            yield DirectoryCollection::createEntry('back', [], $this->getParent($path), $path, '', '..', 0, 0);
+        }
+    }
+
+    /**
+     * Files and folders directly in a folder, by name, without links and excluded paths.
+     *
+     * @return Generator<string, SplFileInfo>
+     */
+    protected function scan(string $path): Generator
+    {
+        $path = Util::normalizePath($path);
+        $location = $this->storage->getAdapter()->applyPathPrefix($path);
+        $real_location = realpath($location);
+
+        if ($real_location === false || ! is_dir($real_location)) {
+            return;
+        }
+
+        $real_location = rtrim($real_location, '/\\') . $this->separator;
+
+        foreach (new DirectoryIterator($location) as $file) {
+            if ($file->isDot() || $file->isLink()) {
+                continue;
+            }
+
+            $name = $file->getFilename();
+
+            if ($file->isDir()) {
+                $excluded = $this->isPathExcluded($real_location . $name . $this->separator, $this->excluded_dirs);
+            } elseif ($file->isFile()) {
+                $excluded = $this->isPathExcluded($real_location . $name, $this->excluded_files);
+            } else {
+                continue;
+            }
+
+            if (! $excluded) {
+                yield $name => $file;
+            }
+        }
+    }
+
+    protected function isFilteredOut(string $extension, $filter): bool
+    {
+        return $filter === 'image' && ! in_array($extension, ['jpg', 'jpeg', 'gif', 'png']);
+    }
+
+    protected function getMimeTypeOfExtension(string $extension): string
+    {
+        $extension = strtolower($extension);
+
+        if (! isset($this->mime_types[$extension])) {
+            $mime = (new ExtensionMimeTypeDetector())->detectMimeTypeFromPath('file.' . $extension);
+            $this->mime_types[$extension] = explode('/', (string) $mime)[0];
+        }
+
+        return $this->mime_types[$extension];
     }
 
     protected function isPathExcluded($path, $excluded): bool
@@ -330,8 +479,14 @@ class Filesystem implements Service
             $force_include = str_contains($exclude, "!");
             $exclude = str_replace("!", "", $exclude);
 
-            $pattern = '/'.str_replace("\*", "[^\/]+", preg_quote($exclude, '/')).'/';
-            if(str_contains($path, $exclude) || preg_match($pattern, $path, $matches) === 1) {
+            $matches = str_contains($path, $exclude);
+
+            if(!$matches && str_contains($exclude, '*')) {
+                $pattern = '/'.str_replace("\*", "[^\/]+", preg_quote($exclude, '/')).'/';
+                $matches = preg_match($pattern, $path) === 1;
+            }
+
+            if($matches) {
 
                 if($force_include) {
                     return false;
@@ -344,32 +499,31 @@ class Filesystem implements Service
         return false;
     }
 
-    public function dirInfo($path, $filter = null): array
+    protected function dirInfo(string $path, $filter = null): array
     {
-
-        $path = $this->applyPathPrefix($path);
-        $content = $this->listContents($path, false, $filter);
-
         $has_dirs = false;
         $has_files = false;
 
-        foreach($content as $entry) {
+        try {
+            foreach ($this->scan($path) as $name => $file) {
 
-            if(!$has_dirs && $entry['type'] === 'dir') {
-                $has_dirs = true;
-            }
+                if ($file->isDir()) {
+                    $has_dirs = true;
+                } elseif (! $this->isFilteredOut(pathinfo($name, PATHINFO_EXTENSION), $filter)) {
+                    $has_files = true;
+                }
 
-            if(!$has_files && $entry['type'] === 'file') {
-                $has_files = true;
+                // Only what is in the folder matters, not how much: do not read the rest of it.
+                if ($has_dirs && $has_files) {
+                    break;
+                }
             }
-
-            if($has_dirs && $has_files) {
-                break;
-            }
+        } catch (\UnexpectedValueException | \LogicException $error) {
+            // A folder that cannot be read must not hide the folder it is in.
         }
 
         return [
-            'is_empty' => !count($content),
+            'is_empty' => ! $has_dirs && ! $has_files,
             'has_dirs' => $has_dirs,
             'has_files' => $has_files
         ];
@@ -378,18 +532,13 @@ class Filesystem implements Service
     /**
      * @throws Exception
      */
-    public function getDirSize($path, $filter = null): int
+    public function getDirSize($path): int
     {
-
         $size = 0;
+        $path = $this->addSeparators($this->applyPathPrefix($path));
 
-        foreach ($this->getDirectoryCollection($path, false, $filter = null)->all() as $entry) {
-
-            if($entry['type'] === 'back') {
-                continue;
-            }
-
-            $size += $entry['type'] === 'file' && isset($entry['size']) ? $entry['size'] : $this->getDirSize($entry['path'], $filter);
+        foreach ($this->scan($path) as $name => $file) {
+            $size += $file->isDir() ? $this->getDirSize($this->stripPathPrefix($path . $name)) : $file->getSize();
         }
 
         return $size;

@@ -17,6 +17,11 @@ class DirectoryCollection implements \JsonSerializable
 
     public function addFile(string $type, array $dir_info, string $path, string $dir, string $mime, string $name, int $size, int $timestamp)
     {
+        $this->add(self::createEntry($type, $dir_info, $path, $dir, $mime, $name, $size, $timestamp));
+    }
+
+    public static function createEntry(string $type, array $dir_info, string $path, string $dir, string $mime, string $name, int $size, int $timestamp): array
+    {
         if (! in_array($type, ['dir', 'file', 'back'])) {
             throw new \Exception('Invalid file type.');
         }
@@ -39,7 +44,7 @@ class DirectoryCollection implements \JsonSerializable
             $entry = array_merge($entry, $dir_info);
         }
 
-        $this->add($entry);
+        return $entry;
     }
 
     public function resetTimestamps($timestamp = 0)
