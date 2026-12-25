@@ -8,6 +8,7 @@ use WPIDE\App\Kernel\Response;
 use WPIDE\App\Kernel\StreamedResponse;
 use WPIDE\App\Services\Archiver\ArchiverInterface;
 use WPIDE\App\Services\Auth\AuthInterface;
+use WPIDE\App\Services\Cors\Cors;
 use WPIDE\App\Services\Storage\Filesystem;
 use WPIDE\App\Services\Tmpfs\TmpfsInterface;
 use Symfony\Component\HttpFoundation\HeaderUtils;
@@ -183,7 +184,7 @@ class DownloadController
             );
         }
         // @codeCoverageIgnoreStart
-        if (defined('WP_DEBUG') && WP_DEBUG) {
+        if (defined('WP_DEBUG') && WP_DEBUG && Cors::isAllowed((string) $request->headers->get('Origin'))) {
             $streamedResponse->headers->set(
                 'Access-Control-Allow-Origin',
                 $request->headers->get('Origin')

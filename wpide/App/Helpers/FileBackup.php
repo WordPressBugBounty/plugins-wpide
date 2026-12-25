@@ -6,6 +6,7 @@ use WPIDE\App\Services\Storage\LocalFileSystem;
 use WPIDE\App\Utils\Exception;
 use const WPIDE\Constants\BACKUPS_DIR;
 use const WPIDE\Constants\BACKUPS_TODAY_DIR;
+use const WPIDE\Constants\TMP_DIR;
 use const WPIDE\Constants\WP_PATH;
 
 class FileBackup
@@ -13,10 +14,28 @@ class FileBackup
 
     public static function init() {
 
-        EmptyDir::create(BACKUPS_DIR);
-        EmptyDir::create(BACKUPS_TODAY_DIR);
+        foreach([BACKUPS_DIR, TMP_DIR] as $dir) {
+            EmptyDir::createPrivate($dir);
+        }
 
-        self::cleanDirs();
+        try {
+            EmptyDir::create(BACKUPS_TODAY_DIR);
+            self::cleanDirs();
+        } catch(\Exception $error) {
+            // The folder can't be written: WPIDE still opens, and saving a file says that its backup failed.
+        }
+    }
+
+    /**
+     * After an update, without waiting for WPIDE to be opened.
+     */
+    public static function moveExisting() {
+
+        foreach([BACKUPS_DIR, TMP_DIR] as $dir) {
+            if(is_dir(dirname($dir))) {
+                EmptyDir::createPrivate($dir);
+            }
+        }
     }
 
     /**
@@ -24,6 +43,10 @@ class FileBackup
      */
     public static function backup($item, $newContent, $root = false): bool
     {
+        if(!is_dir(BACKUPS_TODAY_DIR) || !wp_is_writable(BACKUPS_TODAY_DIR)) {
+            return false;
+        }
+
         $dir = $item->dir;
         $path = $item->path;
         $name = $item->name;

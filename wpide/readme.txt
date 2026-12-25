@@ -3,7 +3,7 @@ Contributors: XplodedThemes
 Tags: file manager, code editor, code snippets, file editor, snippets
 Requires at least: 5.9
 Tested up to: 7.2
-Stable tag: 3.6.10
+Stable tag: 3.6.11
 Requires PHP: 7.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -119,6 +119,10 @@ Some hosts block direct access to PHP files. On Cloudways, users have resolved t
 11. Optimize your media library (available on eligible paid plans).
 
 == Changelog ==
+
+#### V.3.6.11 - 2026-12-24
+- **security**: Tighter access checks for file handling and error recovery. We recommend updating.
+- **fix**: WPIDE still opens when its backup folder can't be written to, and tells you when a file can't be backed up before saving.
 
 #### V.3.6.10 - 2026-12-24
 - **fix**: Searching a folder now goes through every folder below it. On sites with many folders the search could stop early and miss files. It is also faster, and a stopped search resumes where it was.

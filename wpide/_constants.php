@@ -9,7 +9,7 @@ define(__NAMESPACE__ . '\URL', plugin_dir_url(__FILE__));
 define(__NAMESPACE__ . '\SLUG', 'wpide');
 define(__NAMESPACE__ . '\NAME', 'WPIDE');
 
-define(__NAMESPACE__ . '\VERSION', '3.6.10');
+define(__NAMESPACE__ . '\VERSION', '3.6.11');
 define(__NAMESPACE__ . '\FM_VERSION', '7.8.1');
 
 define(__NAMESPACE__ . '\AUTHOR', 'XplodedThemes');
@@ -19,14 +19,18 @@ define(__NAMESPACE__ . '\PLUGIN_URL', 'https://wpide.com');
 define(__NAMESPACE__ . '\ASSETS_DIR', DIR . 'dist/');
 define(__NAMESPACE__ . '\ASSETS_URL', URL . 'dist/');
 define(__NAMESPACE__ . '\UPLOADS_DIR', wp_normalize_path(wp_upload_dir()['basedir']).'/'.SLUG.'/');
-define(__NAMESPACE__ . '\BACKUPS_DIR', UPLOADS_DIR.'backups/');
+// Name of the private folders. The fatal error drop-in works out the same name: keep both in step.
+define(__NAMESPACE__ . '\PRIVATE_FOLDER', substr(hash_hmac('sha256', 'wpide-private-folder', implode('|', array_map(function ($name) {
+    return defined($name) ? constant($name) : '';
+}, ['AUTH_KEY', 'SECURE_AUTH_KEY', 'LOGGED_IN_KEY', 'NONCE_KEY', 'DB_NAME', 'DB_PASSWORD']))), 0, 32));
+define(__NAMESPACE__ . '\BACKUPS_DIR', UPLOADS_DIR.'backups/'.PRIVATE_FOLDER.'/');
 define(__NAMESPACE__ . '\BACKUPS_TODAY_DIR', BACKUPS_DIR.gmdate('Y-m-d'));
 define(__NAMESPACE__ . '\IMAGE_DATA_DIR', UPLOADS_DIR.'imagedata/');
-define(__NAMESPACE__ . '\TMP_DIR', UPLOADS_DIR.'tmp/');
+define(__NAMESPACE__ . '\TMP_DIR', UPLOADS_DIR.'tmp/'.PRIVATE_FOLDER.'/');
 define(__NAMESPACE__ . '\CONTENT_DIR', wp_normalize_path(realpath(DIR . '/../../')));
 define(__NAMESPACE__ . '\WP_PATH', wp_normalize_path(realpath(CONTENT_DIR.'/../')));
 
-define(__NAMESPACE__ . '\FATAL_ERROR_DROPIN_VERSION', '1.4');
+define(__NAMESPACE__ . '\FATAL_ERROR_DROPIN_VERSION', '1.5');
 define(__NAMESPACE__ . '\FATAL_ERROR_DROPIN_VERSION_OPT', SLUG.'_dropin_version');
 define(__NAMESPACE__ . '\FATAL_ERROR_DROPIN', 'fatal-error-handler.php');
 define(__NAMESPACE__ . '\IS_DEV', empty(getenv('SERVER_SOFTWARE')) && defined('WPIDE_DEV_ENV') && WPIDE_DEV_ENV === true && defined('WPIDE_DEV_URL'));

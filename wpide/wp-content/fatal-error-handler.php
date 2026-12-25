@@ -19,6 +19,8 @@ if (!class_exists('WPIDE_Error_Handler')) {
 
         protected static $slug = 'wpide';
         protected static $backupDir = '/wpide/backups/';
+        // Seconds an admin has to use the recovery wizard before the file is recovered without it.
+        protected static $lockTime = 900;
 
         protected static $fatalTypes = [
             E_ERROR => 'E_ERROR',
@@ -66,8 +68,8 @@ if (!class_exists('WPIDE_Error_Handler')) {
                 return;
             }
 
-            // If on admin side, show file recovery wizard
-            if (function_exists('is_admin') && is_admin()) {
+            // On the admin side, show the file recovery wizard to the users who can edit files
+            if (function_exists('is_admin') && is_admin() && self::canRecover()) {
 
                 if (ob_get_length()) ob_end_clean();
 
@@ -91,8 +93,8 @@ if (!class_exists('WPIDE_Error_Handler')) {
                 die();
             }
 
-            // On the frontend, try to recover the file silently unless a recovery is pending on the admin side.
-            if (file_exists($lockfile)) {
+            // For anyone else, try to recover the file silently unless a recovery is pending on the admin side.
+            if (file_exists($lockfile) && time() - filemtime($lockfile) < self::$lockTime) {
                 return;
             }
 
@@ -115,14 +117,51 @@ if (!class_exists('WPIDE_Error_Handler')) {
             return $uploadsBaseDir.self::$backupDir;
         }
 
+        /**
+         * Same as PRIVATE_FOLDER in the plugin's _constants.php, which may not be loaded yet.
+         */
+        protected static function privateFolder(): string
+        {
+            return substr(hash_hmac('sha256', 'wpide-private-folder', implode('|', array_map(function ($name) {
+                return defined($name) ? constant($name) : '';
+            }, ['AUTH_KEY', 'SECURE_AUTH_KEY', 'LOGGED_IN_KEY', 'NONCE_KEY', 'DB_NAME', 'DB_PASSWORD']))), 0, 32);
+        }
+
+        /**
+         * Whether the current user has access to WPIDE. The error can come before WordPress loads its user functions.
+         */
+        protected static function canRecover(): bool
+        {
+            try {
+                if (!function_exists('wp_get_current_user')) {
+                    if (!function_exists('current_user_can') || !function_exists('wp_cookie_constants')) {
+                        return false;
+                    }
+                    wp_cookie_constants();
+                    require_once ABSPATH . WPINC . '/pluggable.php';
+                }
+
+                return current_user_can('manage_options') && (!is_multisite() || is_super_admin());
+            } catch (\Throwable $error) {
+                return false;
+            }
+        }
+
         public static function findBackupFile($error_file): ?string
         {
+            // Backups made by earlier versions stay where they were when they can't be moved.
+            return self::findBackupFileIn(self::backupDir() . self::privateFolder() . '/', $error_file)
+                ?: self::findBackupFileIn(self::backupDir(), $error_file);
+        }
 
-            if (empty($error_file) || !defined('ABSPATH') || !is_dir(self::backupDir())) {
+        protected static function findBackupFileIn(string $dir, $error_file): ?string
+        {
+
+            if (empty($error_file) || !defined('ABSPATH') || !is_dir($dir)) {
                 return null;
             }
 
-            $backupFolders = scandir(self::backupDir());
+            $backupFolders = scandir($dir);
 
             if(empty($backupFolders)) {
                 return null;
@@ -147,7 +186,7 @@ if (!class_exists('WPIDE_Error_Handler')) {
             // Loop and find the latest backup file
             foreach ($backupFolders as $folder) {
 
-                $backup_file = self::backupDir() . $folder . '/' . str_replace(ABSPATH, "", $error_file);
+                $backup_file = $dir . $folder . '/' . str_replace(ABSPATH, "", $error_file);
 
                 if (file_exists($backup_file)) {
                     return $backup_file;

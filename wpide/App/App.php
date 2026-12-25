@@ -9,7 +9,6 @@ use WPIDE\App\Classes\ReviewNotice;
 use WPIDE\App\Classes\Notices;
 use WPIDE\App\Config\Config;
 use WPIDE\App\Container\Container;
-use WPIDE\App\Helpers\EmptyDir;
 use WPIDE\App\Helpers\FileBackup;
 use WPIDE\App\Helpers\ImageStateData;
 use WPIDE\App\Kernel\Request;
@@ -20,7 +19,6 @@ use WPIDE\App\Services\Storage\LocalFileSystem;
 use const WPIDE\Constants\AUTHOR;
 use const WPIDE\Constants\CONTENT_DIR;
 use const WPIDE\Constants\DIR;
-use const WPIDE\Constants\TMP_DIR;
 use const WPIDE\Constants\ASSETS_URL;
 use const WPIDE\Constants\FATAL_ERROR_DROPIN;
 use const WPIDE\Constants\FATAL_ERROR_DROPIN_VERSION;
@@ -54,6 +52,7 @@ class App
     }
 
     public function activate() {
+        FileBackup::moveExisting();
         $this->installDropIn();
 
         \WPIDE\App\Services\Snippets\Schema::maybeInstall();
@@ -184,6 +183,7 @@ class App
         }
 
         if(!$this->dropInExists() || !$this->isLatestDropIn()) {
+            FileBackup::moveExisting();
             $this->installDropIn();
         }
 
@@ -193,9 +193,11 @@ class App
         $this->loadHooks();
 
         Migrations::init();
-        PromoNotice::init();
-        if(!PromoNotice::enabled()) {
-            ReviewNotice::init();
+        if($this->canManage()) {
+            PromoNotice::init();
+            if(!PromoNotice::enabled()) {
+                ReviewNotice::init();
+            }
         }
         RecommendedPlugins::init();
     }
@@ -405,7 +407,6 @@ class App
 
         FileBackup::init();
         ImageStateData::init();
-        EmptyDir::create(TMP_DIR);
 
         $config = AppConfig::load();
         $services = AppServices::load();

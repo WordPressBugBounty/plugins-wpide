@@ -27,7 +27,14 @@ class Cors implements Service
             return;
         }
 
-        $this->response->headers->set('Access-Control-Allow-Origin', $this->request->headers->get('Origin'));
+        $origin = (string) $this->request->headers->get('Origin');
+
+        // This site's own addresses, and those added with the allowed_http_origins filter.
+        if (!self::isAllowed($origin)) {
+            return;
+        }
+
+        $this->response->headers->set('Access-Control-Allow-Origin', $origin);
         $this->response->headers->set('Access-Control-Allow-Credentials', 'true');
         $this->response->headers->set('Access-Control-Expose-Headers', 'x-csrf-token');
 
@@ -36,5 +43,10 @@ class Cors implements Service
             $this->response->send();
             die;
         }
+    }
+
+    public static function isAllowed(string $origin): bool
+    {
+        return $origin !== '' && is_allowed_http_origin($origin) !== '';
     }
 }
