@@ -3,7 +3,7 @@ Contributors: XplodedThemes
 Tags: file manager, code editor, code snippets, file editor, snippets
 Requires at least: 5.9
 Tested up to: 7.2
-Stable tag: 3.6.11
+Stable tag: 3.6.12
 Requires PHP: 7.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -119,6 +119,9 @@ Some hosts block direct access to PHP files. On Cloudways, users have resolved t
 11. Optimize your media library (available on eligible paid plans).
 
 == Changelog ==
+
+#### V.3.6.12 - 2026-12-28
+- **fix**: In the code editor, a PHP heredoc or nowdoc now ends at its closing word when that word is followed by a comma, bracket or semicolon, or when the closing word is indented (PHP 7.3 and later). Before, the rest of the file was shown as text.
 
 #### V.3.6.11 - 2026-12-24
 - **security**: Tighter access checks for file handling and error recovery. We recommend updating.
